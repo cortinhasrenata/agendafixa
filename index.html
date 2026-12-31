@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agenda Semanal Fixa</title>
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#6b2e4e">
+<meta name="claude:search" content="Agenda semanal fixa para consultório de psicologia. Grade de segunda a sexta, das 9h às 19h, com cores por frequência, filtros, edição de horários e exportação de backup e planilha.">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Literata:wght@600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#faf8f9;--card:#fff;--ink:#2d1f29;--line:#e5dae0;--wine:#6b2e4e;--on:#fff;
+--s:#dde3fb;--sb:#5566c9;--q:#eaddf8;--qb:#8a55c2;--m:#fbeac2;--mb:#b98512;--l:#e5f3e7;--lb:#5f9b6c;--b:#eee5e8;--bb:#a8868f;--v:#d3eefb;--vb:#2b8fbd}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1b1519;--card:#251d22;--ink:#f1e8ed;--line:#43353d;--wine:#7d3a5d;--s:#2b3260;--q:#412c5a;--m:#4c3b14;--l:#1f3526;--b:#362c30;--v:#173d50}}
+:root[data-theme=dark]{--bg:#1b1519;--card:#251d22;--ink:#f1e8ed;--line:#43353d;--wine:#7d3a5d;--s:#2b3260;--q:#412c5a;--m:#4c3b14;--l:#1f3526;--b:#362c30;--v:#173d50}
+body{background:var(--bg);color:var(--ink);font-family:Figtree,system-ui,sans-serif}
+.semanal{--c:var(--m);--e:var(--mb)}.quinzenal{--c:var(--q);--e:var(--qb)}.mensal{--c:var(--s);--e:var(--sb)}.livre{--c:var(--l);--e:var(--lb)}.bloqueado{--c:var(--b);--e:var(--bb)}
+.slot{background:var(--c);border-left:4px solid var(--e);border-radius:6px;transition:opacity .15s}.slot.att{background:rgba(220,38,38,.3)}.dim{opacity:.18}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 11px;font-size:13px;font-weight:600;cursor:pointer}
+.btn.on{background:var(--wine);color:var(--on);border-color:var(--wine)}
+.head{background:var(--wine);color:var(--on);border-radius:6px}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%;color:inherit;font-size:16px}
+button,label.btn{touch-action:manipulation}@media(pointer:coarse){.btn{min-height:44px}}
+:focus-visible{outline:3px solid var(--wine);outline-offset:1px}
+</style></head>
+<body><div id="root"></div>
+<script>
+const {useState:S,useEffect:E}=React, h=htm.bind(React.createElement);
+const DAYS=['Segunda','Terça','Quarta','Quinta','Sexta'], HOURS=[9,10,11,12,13,14,15,16,17,18,19];
+const T={semanal:'Semanal',quinzenal:'Quinzenal',mensal:'Mensal',livre:'Livre',bloqueado:'Bloqueado'};
+const KEY='agenda-iniciais-v1';
+const slot=(n='',t='livre',v=false,o='',a=false)=>({n,t,v,o,a});
+const match=(x,k)=>k==='atencao'?x.a:k==='variavel'?x.v:x.t===k;
+function initial(){const grid={};DAYS.forEach((_,d)=>HOURS.forEach(hr=>{grid[d+'-'+hr]=slot();}));return {grid,side:[]};}
+const clean=x=>slot(String(x&&x.n||''),x&&T[x.t]?x.t:'livre',!!(x&&x.v),String(x&&x.o||''),!!(x&&x.a));
+function parse(txt){const d=JSON.parse(txt);if(!d||!d.grid||!Array.isArray(d.side))throw 0;
+ const grid={};DAYS.forEach((_,i)=>HOURS.forEach(hr=>grid[i+'-'+hr]=clean(d.grid[i+'-'+hr])));return {grid,side:d.side.map(clean)};}
+function load(){try{const s=localStorage.getItem(KEY);if(s)return parse(s);}catch(e){}return initial();}
+
+async function save(filename,data,mime,say){
+ try{
+  if(window.claude&&window.claude.use){const d=await window.claude.use('downloads');if(!d)return say('Download indisponível nesta visualização.');await d.save({filename,data});}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:mime}));a.download=filename;a.click();}
+ }catch(e){say('O arquivo não foi salvo. Tente novamente.');}
+}
+
+function Cell({x,filter,empty,...p}){
+ const hide=filter!=='todos'&&!match(x,filter);
+ return h`<button ...${p} className=${`slot ${x.t} ${x.v?'var':''} ${x.a?'att':''} ${hide?'dim':''} w-full text-left px-2 py-1.5 min-h-[52px] cursor-pointer`}>
+  <div className="font-semibold text-sm leading-tight break-words">${x.n||(x.t==='livre'?'LIVRE':x.t==='bloqueado'?'BLOQUEADO':empty)}</div>
+  <div className="text-[11px] opacity-75">${T[x.t]}${x.v?', variável':''}${x.a?', atenção':''}${x.o?', com nota':''}</div></button>`;
+}
+
+function Editor({data,at,close,commit,ask,say}){
+ const isSide=at.side!==undefined, isNew=at.side===-1;
+ const [f,set]=S(isSide?(isNew?slot('','semanal',true):data.side[at.side]):data.grid[at.key]);
+ const [to,setTo]=S('0-9');
+ const up=o=>set({...f,...o});
+ const put=(d,val)=>{if(isSide){const side=[...d.side];if(isNew)side.push(val);else side[at.side]=val;return{...d,side};}return{...d,grid:{...d.grid,[at.key]:val}};};
+ const done=d=>{commit(d);close();};
+ const transfer=move=>{
+  if(!isSide&&to===at.key)return say('Escolha um horário diferente.');
+  const dest=data.grid[to];
+  const go=()=>{let d=data;
+   if(isSide){d={...d,grid:{...d.grid,[to]:f},side:move?d.side.filter((_,i)=>i!==at.side):d.side};}
+   else d={...d,grid:{...d.grid,[to]:f,[at.key]:move?slot():f}};
+   done(d);};
+  if(dest.t!=='livre'||dest.n)ask(`O horário de destino (${dest.n||T[dest.t]}) será substituído. Continuar?`,go);else go();
+ };
+ const title=isSide?'Variável':`${DAYS[at.key.split('-')[0]]}, ${at.key.split('-')[1]}h`;
+ return h`<div className="fixed inset-0 z-20 flex justify-end bg-black/40" onClick=${close}>
+ <div role="dialog" aria-label=${title} onClick=${e=>e.stopPropagation()} onKeyDown=${e=>e.key==='Escape'&&close()} className="w-full max-w-sm h-full overflow-y-auto p-5 space-y-4" style=${{background:'var(--card)',paddingTop:'calc(20px + env(safe-area-inset-top,0px))'}}>
+  <div className="flex justify-between items-center"><h2 className="text-xl" style=${{fontFamily:'Literata,serif'}}>${title}</h2><button className="btn" onClick=${close}>Fechar</button></div>
+  <label className="block text-sm font-semibold">Paciente(s) ou descrição<input value=${f.n} placeholder="Ex.: A. B. / C. D." onChange=${e=>up({n:e.target.value,t:f.t==='livre'&&e.target.value?'semanal':f.t})}/></label>
+  <div className="flex flex-wrap gap-2">${Object.keys(T).filter(k=>!isSide||k!=='livre').map(k=>h`<button key=${k} aria-pressed=${f.t===k} onClick=${()=>up(k==='livre'?slot():{t:k})} className=${k+' slot btn'} style=${{background:'var(--c)',borderLeft:'4px solid var(--e)',outline:f.t===k?'3px solid var(--wine)':''}}>${T[k]}</button>`)}</div>
+  <button className="btn" onClick=${()=>up({n:'Supervisão/estudos',t:'bloqueado',v:false,a:false})}>Marcar como supervisão/estudos</button>
+  <label className="flex gap-2 items-center text-sm"><input type="checkbox" style=${{width:'auto'}} checked=${f.v} onChange=${e=>up({v:e.target.checked})}/>Variável</label>
+  <label className="flex gap-2 items-center text-sm"><input type="checkbox" style=${{width:'auto'}} checked=${f.a} onChange=${e=>up({a:e.target.checked})}/>Atenção (vermelho)</label>
+  <label className="block text-sm font-semibold">Observação interna<textarea rows="3" value=${f.o} onChange=${e=>up({o:e.target.value})}></textarea></label>
+  <div className="flex gap-2"><button className="btn on" onClick=${()=>done(put(data,f))}>Salvar</button>
+  ${isSide?!isNew&&h`<button className="btn" onClick=${()=>ask('Remover este nome da lista?',()=>done({...data,side:data.side.filter((_,i)=>i!==at.side)}))}>Remover da lista</button>`:h`<button className="btn" onClick=${()=>ask('Limpar este horário?',()=>done(put(data,slot())))}>Limpar horário</button>`}</div>
+  ${!isNew&&h`<div className="border-t pt-4 space-y-2" style=${{borderColor:'var(--line)'}}>
+   <label className="block text-sm font-semibold">Levar para outro horário<select value=${to} onChange=${e=>setTo(e.target.value)}>${DAYS.flatMap((d,i)=>HOURS.map(hr=>{const k=i+'-'+hr,x=data.grid[k];return h`<option key=${k} value=${k}>${d} ${hr}h: ${x.n||T[x.t]}</option>`;}))}</select></label>
+   <div className="flex gap-2"><button className="btn" onClick=${()=>transfer(true)}>Mover</button><button className="btn" onClick=${()=>transfer(false)}>Duplicar</button></div></div>`}
+ </div></div>`;
+}
+
+function App(){
+ const [data,setData]=S(load),[filter,setFilter]=S('todos'),[at,setAt]=S(null),[dlg,setDlg]=S(null),[msg,say]=S(''),[drag,setDrag]=S(null);
+ const [day,setDay]=S(()=>Math.min(Math.max(new Date().getDay()-1,0),4));
+ E(()=>{try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){say('Não foi possível salvar neste navegador. Exporte um backup.');}},[data]);
+ const ask=(text,ok)=>setDlg({text,ok});
+ const all=Object.values(data.grid), col=d=>d===day?'':'hidden md:block';
+ const csv=()=>{const q=s=>{s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+  const rows=[['Dia','Horário','Paciente(s)','Classificação','Variável','Atenção','Observação']];
+  DAYS.forEach((d,i)=>HOURS.forEach(hr=>{const x=data.grid[i+'-'+hr];rows.push([d,hr+'h',x.n,T[x.t],x.v?'Sim':'',x.a?'Sim':'',x.o]);}));
+  data.side.forEach(x=>rows.push(['Variável','',x.n,T[x.t],x.v?'Sim':'',x.a?'Sim':'',x.o]));
+  save('agenda-semanal.csv','\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n'),'text/csv',say);};
+ const imp=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{const d=parse(await file.text());ask('Substituir a agenda atual pelo backup?',()=>setData(d));}catch(x){say('Este arquivo não é um backup válido da agenda.');}};
+ const drop=k=>{if(drag&&drag!==k)setData({...data,grid:{...data.grid,[k]:data.grid[drag],[drag]:data.grid[k]}});setDrag(null);};
+ return h`<main className="max-w-7xl mx-auto p-3 md:p-6 space-y-3">
+  <header className="flex flex-wrap gap-3 justify-between items-center">
+   <h1 className="text-2xl md:text-3xl" style=${{fontFamily:'Literata,serif',color:'var(--ink)'}}>Agenda Semanal Fixa</h1>
+   <div className="flex flex-wrap gap-2">
+    <button className="btn" onClick=${()=>save('agenda-backup.json',JSON.stringify(data,null,2),'application/json',say)}>Exportar JSON</button>
+    <label className="btn">Importar JSON<input type="file" accept=".json,application/json" className="sr-only" onChange=${imp}/></label>
+    <button className="btn" onClick=${csv}>Exportar CSV</button>
+    <button className="btn" onClick=${()=>ask('Apagar toda a agenda deste aparelho? Exporte um backup antes.',()=>setData(initial()))}>Apagar tudo</button></div>
+  </header>
+  <nav className="flex flex-wrap gap-2" aria-label="Filtros">${[['todos','Todos'],['semanal','Semanal'],['quinzenal','Quinzenal'],['mensal','Mensal'],['livre','Livres'],['bloqueado','Bloqueados'],['atencao','Atenção'],['variavel','Variável']].map(([k,l])=>h`<button key=${k} aria-pressed=${filter===k} className=${'btn '+(filter===k?'on':'')} onClick=${()=>setFilter(k)}>${l}${k!=='todos'?' '+(k==='atencao'||k==='variavel'?all.concat(data.side):all).filter(x=>match(x,k)).length:''}</button>`)}</nav>
+  <div className="flex flex-wrap gap-2 text-xs" aria-label="Legenda">${Object.keys(T).map(k=>h`<span key=${k} className=${k+' slot px-2 py-1'}>${T[k]}</span>`)}<span className="slot att px-2 py-1" style=${{'--e':'#dc2626'}}>Atenção</span></div>
+  ${msg&&h`<div role="status" className="slot mensal p-2 text-sm flex justify-between">${msg}<button onClick=${()=>say('')}>Fechar</button></div>`}
+  <div className="flex gap-1 md:hidden">${DAYS.map((d,i)=>h`<button key=${d} className=${'btn flex-1 !px-1 '+(day===i?'on':'')} onClick=${()=>setDay(i)}>${d.slice(0,3)}</button>`)}</div>
+  <div className="lg:flex gap-4 items-start">
+   <section className="flex-1 min-w-0 space-y-1">
+    <div className="grid grid-cols-[42px_1fr] md:grid-cols-[42px_repeat(5,minmax(0,1fr))] gap-1"><div></div>${DAYS.map((d,i)=>h`<div key=${d} className=${col(i)+' head text-center font-semibold py-2 text-sm'}>${d}</div>`)}</div>
+    ${HOURS.map(hr=>h`<div key=${hr} className="grid grid-cols-[42px_1fr] md:grid-cols-[42px_repeat(5,minmax(0,1fr))] gap-1">
+     <div className="text-sm font-semibold pt-3">${String(hr).padStart(2,'0')}h</div>
+     ${DAYS.map((d,i)=>{const k=i+'-'+hr;return h`<div key=${k} className=${col(i)+' grid'}><${Cell} x=${data.grid[k]} filter=${filter} aria-label=${`${d} ${hr}h ${data.grid[k].n||T[data.grid[k].t]}`} title=${data.grid[k].o} draggable onDragStart=${e=>{e.dataTransfer.setData('text',k);setDrag(k);}} onDragEnd=${()=>setDrag(null)} onDragOver=${e=>e.preventDefault()} onDrop=${e=>{e.preventDefault();drop(k);}} onClick=${()=>setAt({key:k})}/></div>`;})}
+    </div>`)}
+   </section>
+   <aside className="lg:w-48 mt-4 lg:mt-0 space-y-1">
+    <h2 className="head text-center font-semibold py-2 text-sm">Variável</h2>
+    ${data.side.map((x,i)=>h`<${Cell} key=${i} x=${x} filter=${filter} empty="Sem nome" title=${x.o} onClick=${()=>setAt({side:i})}/>`)}
+    <button className="btn w-full" onClick=${()=>setAt({side:-1})}>Adicionar paciente</button>
+   </aside>
+  </div>
+  ${at&&h`<${Editor} data=${data} at=${at} close=${()=>setAt(null)} commit=${setData} ask=${ask} say=${say}/>`}
+  ${msg&&at&&h`<div role="alert" className="fixed bottom-4 left-4 right-4 z-30 slot mensal p-3 text-sm" onClick=${()=>say('')}>${msg}</div>`}
+  ${dlg&&h`<div className="fixed inset-0 z-40 bg-black/50 grid place-items-center p-4"><div role="alertdialog" className="rounded-xl p-5 max-w-sm space-y-4" style=${{background:'var(--card)'}}><p>${dlg.text}</p><div className="flex gap-2 justify-end"><button className="btn" onClick=${()=>setDlg(null)}>Cancelar</button><button autoFocus className="btn on" onClick=${()=>{dlg.ok();setDlg(null);}}>Confirmar</button></div></div></div>`}
+ </main>`;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(h`<${App}/>`);
+</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage&&navigator.storage.persist&&navigator.storage.persist();</script></body></html>
